@@ -15,7 +15,7 @@ e2e-test: ../../crit/bin/crit test-imgs crit-test.sh bats-test
 
 bats-test: ../../crit/bin/crit test-imgs
 	@echo "Running bats tests"
-	@$(BATS) humanize.bats
+	@$(BATS) humanize.bats sockets.bats
 
 CRIU_TREE ?= ../../criu
 CRIU_BIN ?= $(CRIU_TREE)/criu/criu
@@ -60,7 +60,7 @@ define gen_mmapper_imgs
 	$(CRIU) dump -v4 -o dump.log -D $(MM_DIR) -t $(MM_PID)
 endef
 
-test-imgs: ../loop/loop ../mmapper/mmapper inetsk_sleeper/inetsk_sleeper
+test-imgs: ../loop/loop ../mmapper/mmapper inetsk_sleeper/inetsk_sleeper pktsk_sleeper/pktsk_sleeper
 	$(eval LOOP_PID := $(shell ../loop/loop))
 	$(eval LOOP_DIR := $@/loop)
 	mkdir -p ${LOOP_DIR}
@@ -73,6 +73,12 @@ test-imgs: ../loop/loop ../mmapper/mmapper inetsk_sleeper/inetsk_sleeper
 	mkdir -p ${INETSK_DIR}
 	$(CRIU) dump -v4 -o dump.log -D ${INETSK_DIR} -t $(INETSK_PID)
 	kill -9 $(INETSK_PID) 2>/dev/null || true
+
+	$(eval PKTSK_PID := $(shell ./pktsk_sleeper/pktsk_sleeper))
+	$(eval PKTSK_DIR := $@/pktsk)
+	mkdir -p ${PKTSK_DIR}
+	$(CRIU) dump -v4 -o dump.log -D ${PKTSK_DIR} -t $(PKTSK_PID)
+	kill -9 $(PKTSK_PID) 2>/dev/null || true
 
 	# Generate mmapper CRIU images for different memory mapping scenarios.
 	# gen_mmapper_imgs <memory size> <mmap flags> <images dir>
@@ -101,11 +107,15 @@ test-imgs: ../loop/loop ../mmapper/mmapper inetsk_sleeper/inetsk_sleeper
 inetsk_sleeper/inetsk_sleeper:
 	$(MAKE) -C inetsk_sleeper
 
+pktsk_sleeper/pktsk_sleeper:
+	$(MAKE) -C pktsk_sleeper
+
 crit-test: main.go
 	$(GO) build -v -o $@ $^
 
 clean:
 	@rm -rf test-imgs crit-test /tmp/mmapper-*.log
 	$(MAKE) -C inetsk_sleeper clean
+	$(MAKE) -C pktsk_sleeper clean
 
 .PHONY: all test integration-test e2e-test bats-test compression-test clean

@@ -519,16 +519,16 @@ func (c *crit) ExploreSk() ([]*Sk, error) {
 				}
 			case fdinfo.FdTypes_PACKETSK:
 				if psk := file.GetPsk(); psk != nil {
-					socket.Type = getSkType(psk.GetProtocol())
-					socket.Protocol = getSkProtocol(psk.GetProtocol())
+					socket.Type = getSkType(psk.GetType())
+					socket.Protocol = getPacketProtocol(psk.GetProtocol())
 					socket.SendBuf = countBytes(int64(psk.GetOpts().GetSoSndbuf()))
 					socket.RecvBuf = countBytes(int64(psk.GetOpts().GetSoRcvbuf()))
 				}
 			case fdinfo.FdTypes_NETLINKSK:
 				if nlsk := file.GetNlsk(); nlsk != nil {
 					socket.State = getSkState(tcpState(nlsk.GetState()))
-					socket.Protocol = getSkProtocol(nlsk.GetProtocol())
-					socket.Type = getSkType(nlsk.GetProtocol())
+					// The image does not hold the type of a netlink socket.
+					socket.Protocol = getNetlinkProtocol(nlsk.GetProtocol())
 					socket.SendBuf = countBytes(int64(nlsk.GetOpts().GetSoSndbuf()))
 					socket.RecvBuf = countBytes(int64(nlsk.GetOpts().GetSoRcvbuf()))
 				}
