@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/bits"
 	"net"
 	"net/netip"
 	"os"
@@ -454,4 +455,53 @@ func getSkType(skType uint32) string {
 // Helper to identify socket protocol
 func getSkProtocol(protocol uint32) string {
 	return socketMapName(socketProtocolMap, protocol)
+}
+
+// https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/netlink.h#L9
+var netlinkProtocolMap = map[uint32]string{
+	0:  "ROUTE",
+	2:  "USERSOCK",
+	4:  "SOCK_DIAG",
+	5:  "NFLOG",
+	6:  "XFRM",
+	7:  "SELINUX",
+	8:  "ISCSI",
+	9:  "AUDIT",
+	10: "FIB_LOOKUP",
+	11: "CONNECTOR",
+	12: "NETFILTER",
+	13: "IP6_FW",
+	14: "DNRTMSG",
+	15: "KOBJECT_UEVENT",
+	16: "GENERIC",
+	18: "SCSITRANSPORT",
+	19: "ECRYPTFS",
+	20: "RDMA",
+	21: "CRYPTO",
+	22: "SMC",
+}
+
+// Helper to identify netlink socket protocol
+func getNetlinkProtocol(protocol uint32) string {
+	return socketMapName(netlinkProtocolMap, protocol)
+}
+
+// https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/if_ether.h
+var packetProtocolMap = map[uint16]string{
+	0x0003: "ALL",
+	0x0800: "IPV4",
+	0x0806: "ARP",
+	0x86dd: "IPV6",
+}
+
+// Helper to identify packet socket protocol, which CRIU stores in network byte order
+func getPacketProtocol(protocol uint32) string {
+	if protocol == 0 {
+		return ""
+	}
+	etherType := bits.ReverseBytes16(uint16(protocol))
+	if name, ok := packetProtocolMap[etherType]; ok {
+		return name
+	}
+	return fmt.Sprintf("0x%04x", etherType)
 }
