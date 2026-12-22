@@ -9,6 +9,8 @@ test/loop/loop
 test/mmapper/mmapper
 test/crit/crit-test
 test/crit/test-imgs
+test/crit/inetsk_sleeper/inetsk_sleeper
+test/crit/pktsk_sleeper/pktsk_sleeper
 test/crit/crit-test.coverage
 test/.coverage/
 image
