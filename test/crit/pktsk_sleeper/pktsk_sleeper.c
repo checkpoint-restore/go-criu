@@ -26,6 +26,9 @@ int main(void)
 	}
 
 	if (pid == 0) {
+		int fd;
+		struct sockaddr_nl addr = { .nl_family = AF_NETLINK };
+
 		close(start_pipe[0]);
 
 		if (setsid() < 0) {
@@ -40,6 +43,16 @@ int main(void)
 
 		if (socket(AF_NETLINK, SOCK_RAW, NETLINK_XFRM) < 0) {
 			perror("socket AF_NETLINK");
+			goto child_out;
+		}
+
+		fd = socket(AF_NETLINK, SOCK_RAW, NETLINK_ROUTE);
+		if (fd < 0) {
+			perror("socket NETLINK_ROUTE");
+			goto child_out;
+		}
+		if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+			perror("connect");
 			goto child_out;
 		}
 

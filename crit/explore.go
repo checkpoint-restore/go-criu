@@ -526,7 +526,7 @@ func (c *crit) ExploreSk() ([]*Sk, error) {
 				}
 			case fdinfo.FdTypes_NETLINKSK:
 				if nlsk := file.GetNlsk(); nlsk != nil {
-					socket.State = getSkState(tcpState(nlsk.GetState()))
+					socket.State = getNetlinkState(nlsk.GetState())
 					// The image does not hold the type of a netlink socket.
 					socket.Protocol = getNetlinkProtocol(nlsk.GetProtocol())
 					socket.SendBuf = countBytes(int64(nlsk.GetOpts().GetSoSndbuf()))

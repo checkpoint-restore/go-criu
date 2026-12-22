@@ -30,3 +30,11 @@ setup() {
 	[[ "$output" == *'"protocol": "XFRM"'* ]]
 	[ "$(grep -c '"type":' <<<"$output")" -eq 1 ]
 }
+
+@test "crit x sk shows the state of a netlink socket" {
+	run "$CRIT" x "$PKTSK_DIR" sk
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'"protocol": "XFRM"'*'"state": "UNCONNECTED"'* ]]
+	[[ "$output" == *'"protocol": "ROUTE"'*'"state": "CONNECTED"'* ]]
+	[[ "$output" != *'"state": "ESTABLISHED"'* ]]
+}
