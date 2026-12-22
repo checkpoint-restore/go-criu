@@ -14,7 +14,7 @@ test-imgs: ../test/loop/loop
 	mkdir -p $@
 	$(CRIU) dump -v4 -o dump.log -D $@ -t $(PID)
 	$(CRIU) restore -v4 -o restore.log -D $@ -d
-	pkill -9 loop
+	kill -9 $(PID)
 
 unit-test: test-imgs
 	$(eval GOFLAGS ?= -cover)
