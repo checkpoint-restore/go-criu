@@ -158,7 +158,7 @@ func TestGetMemPages(t *testing.T) {
 				pagemapEntries: mr.GetPagemapEntries(),
 			},
 			start:         mr.pagemapEntries[0].GetVaddr(),
-			end:           mr.pagemapEntries[0].GetVaddr() + uint64(sysPageSize)*mr.pagemapEntries[0].GetNrPages(),
+			end:           mr.pagemapEntries[0].GetVaddr() + uint64(sysPageSize)*PagemapPageCount(mr.pagemapEntries[0]),
 			expectedError: nil,
 		},
 		{
@@ -171,7 +171,7 @@ func TestGetMemPages(t *testing.T) {
 				pagemapEntries: mr.GetPagemapEntries(),
 			},
 			start:         mr.pagemapEntries[1].GetVaddr(),
-			end:           mr.pagemapEntries[1].GetVaddr() + uint64(sysPageSize)*mr.pagemapEntries[1].GetNrPages(),
+			end:           mr.pagemapEntries[1].GetVaddr() + uint64(sysPageSize)*PagemapPageCount(mr.pagemapEntries[1]),
 			expectedError: nil,
 		},
 		{
@@ -184,7 +184,7 @@ func TestGetMemPages(t *testing.T) {
 				pagemapEntries: mr.GetPagemapEntries(),
 			},
 			start:         mr.pagemapEntries[0].GetVaddr(),
-			end:           mr.pagemapEntries[0].GetVaddr() + uint64(sysPageSize)*mr.pagemapEntries[0].GetNrPages(),
+			end:           mr.pagemapEntries[0].GetVaddr() + uint64(sysPageSize)*PagemapPageCount(mr.pagemapEntries[0]),
 			expectedError: errors.New("no such file or directory"),
 		},
 		{
@@ -197,7 +197,7 @@ func TestGetMemPages(t *testing.T) {
 				pagemapEntries: mr.GetPagemapEntries(),
 			},
 			start:         mr.pagemapEntries[1].GetVaddr(),
-			end:           mr.pagemapEntries[1].GetVaddr() + uint64(sysPageSize)*mr.pagemapEntries[1].GetNrPages(),
+			end:           mr.pagemapEntries[1].GetVaddr() + uint64(sysPageSize)*PagemapPageCount(mr.pagemapEntries[1]),
 			expectedError: errors.New("pages-0.img contains 0"),
 		},
 	}

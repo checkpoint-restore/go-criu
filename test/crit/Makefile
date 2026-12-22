@@ -60,9 +60,12 @@ define gen_mmapper_imgs
 	$(CRIU) dump -v4 -o dump.log -D $(MM_DIR) -t $(MM_PID)
 endef
 
+# The image names contain the PID. Without the rm, the images of an earlier
+# dump would stay in the directories next to the new images.
 test-imgs: ../loop/loop ../mmapper/mmapper inetsk_sleeper/inetsk_sleeper pktsk_sleeper/pktsk_sleeper
 	$(eval LOOP_PID := $(shell ../loop/loop))
 	$(eval LOOP_DIR := $@/loop)
+	rm -rf $@
 	mkdir -p ${LOOP_DIR}
 	cp /proc/${LOOP_PID}/environ ${LOOP_DIR}
 	cp /proc/${LOOP_PID}/cmdline ${LOOP_DIR}
@@ -98,16 +101,16 @@ test-imgs: ../loop/loop ../mmapper/mmapper inetsk_sleeper/inetsk_sleeper pktsk_s
 ../../crit/bin/crit:
 	$(MAKE) -C ../../crit bin/crit GOFLAGS="${GOFLAGS}"
 
-../loop/loop:
+../loop/loop: ../loop/loop.c
 	$(MAKE) -C ../loop
 
-../mmapper/mmapper:
+../mmapper/mmapper: ../mmapper/mmapper.c
 	$(MAKE) -C ../mmapper
 
-inetsk_sleeper/inetsk_sleeper:
+inetsk_sleeper/inetsk_sleeper: inetsk_sleeper/inetsk_sleeper.c
 	$(MAKE) -C inetsk_sleeper
 
-pktsk_sleeper/pktsk_sleeper:
+pktsk_sleeper/pktsk_sleeper: pktsk_sleeper/pktsk_sleeper.c
 	$(MAKE) -C pktsk_sleeper
 
 crit-test: main.go

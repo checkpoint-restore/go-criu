@@ -486,6 +486,17 @@ func getNetlinkProtocol(protocol uint32) string {
 	return socketMapName(netlinkProtocolMap, protocol)
 }
 
+// https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/netlink.h
+var netlinkStateMap = map[uint32]string{
+	0: "UNCONNECTED",
+	1: "CONNECTED",
+}
+
+// Helper to identify netlink socket state
+func getNetlinkState(state uint32) string {
+	return socketMapName(netlinkStateMap, state)
+}
+
 // https://github.com/torvalds/linux/blob/v6.12/include/uapi/linux/if_ether.h
 var packetProtocolMap = map[uint16]string{
 	0x0003: "ALL",
