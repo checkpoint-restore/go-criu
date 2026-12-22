@@ -266,6 +266,7 @@ func (c *crit) ExploreMems() ([]*MemMap, error) {
 				if err != nil {
 					return nil, err
 				}
+				mem.Resource = file
 				if vma.GetPgoff() != 0 {
 					mem.Resource = fmt.Sprintf("%s + 0x%x", file, vma.GetPgoff())
 				}
