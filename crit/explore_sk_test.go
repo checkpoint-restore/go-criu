@@ -54,7 +54,7 @@ func TestExploreSkPacketAndNetlink(t *testing.T) {
 			VnetHdr: proto.Bool(false), Loss: proto.Bool(false), Timestamp: zero, CopyThresh: zero,
 		}},
 		&fdinfo.FileEntry{Id: proto.Uint32(2), Type: fdinfo.FdTypes_NETLINKSK.Enum(), Nlsk: &sk_netlink.NetlinkSkEntry{
-			Id: proto.Uint32(2), Ino: zero, Protocol: proto.Uint32(6), State: zero, Flags: zero, Portid: zero,
+			Id: proto.Uint32(2), Ino: zero, Protocol: proto.Uint32(6), State: proto.Uint32(1), Flags: zero, Portid: zero,
 			DstPortid: zero, DstGroup: zero, Fown: owner, Opts: opts,
 		}}))
 
@@ -69,7 +69,7 @@ func TestExploreSkPacketAndNetlink(t *testing.T) {
 	if packet.Type != "RAW" || packet.Protocol != "ALL" {
 		t.Errorf("packet socket: got type %q, protocol %q", packet.Type, packet.Protocol)
 	}
-	if netlink.Type != "" || netlink.Protocol != "XFRM" {
-		t.Errorf("netlink socket: got type %q, protocol %q", netlink.Type, netlink.Protocol)
+	if netlink.Type != "" || netlink.Protocol != "XFRM" || netlink.State != "CONNECTED" {
+		t.Errorf("netlink socket: got type %q, protocol %q, state %q", netlink.Type, netlink.Protocol, netlink.State)
 	}
 }
