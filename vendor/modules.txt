@@ -1,4 +1,4 @@
-# github.com/aperturerobotics/protobuf-go-lite v0.19.0
+# github.com/aperturerobotics/protobuf-go-lite v0.20.0
 ## explicit; go 1.23
 github.com/aperturerobotics/protobuf-go-lite
 github.com/aperturerobotics/protobuf-go-lite/cmd/protoc-gen-go-lite
@@ -14,7 +14,6 @@ github.com/aperturerobotics/protobuf-go-lite/features/unmarshal
 github.com/aperturerobotics/protobuf-go-lite/generator
 github.com/aperturerobotics/protobuf-go-lite/generator/base
 github.com/aperturerobotics/protobuf-go-lite/generator/fieldsem
-github.com/aperturerobotics/protobuf-go-lite/generator/pattern
 github.com/aperturerobotics/protobuf-go-lite/internal/detrand
 github.com/aperturerobotics/protobuf-go-lite/internal/editionssupport
 github.com/aperturerobotics/protobuf-go-lite/internal/encoding/defval

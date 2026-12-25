@@ -129,6 +129,17 @@ Both modes are selected at generation time and produce normal Go packages for
 callers. They do not add a reflection registry, descriptor builder, struct tag
 interpreter, or runtime type-metadata dependency to generated fast paths.
 
+### Discarding unknown binary fields
+
+By default, `UnmarshalVT` and `UnmarshalVTUnsafe` retain unknown fields so they
+can be written back when the message is marshaled. Add `discard_unknown=true`
+to `--go-lite_opt` to skip those fields without copying them. The decoders
+still report malformed wire data.
+
+The option applies to each message type generated with it. Nested messages
+use their own generated decoders. Leave the option disabled when forwarding
+messages that may contain fields from a newer schema.
+
 ### Opt-in message registry
 
 Generated packages do not register message types by default. Add `registry=true`
@@ -204,6 +215,8 @@ The following additional features can be enabled:
 
 
 - `unmarshal`: generates a `func (p *YourProto) UnmarshalVT(data []byte)` that behaves similarly to calling `proto.Unmarshal(data, p)` on the message, except the unmarshalling is performed by static generated code without using reflection and allocating as little memory as possible. If the receiver `p` is **not** fully zeroed-out, the unmarshal call will actually behave like `proto.Merge(data, p)`. This is because the `proto.Unmarshal` in the ProtoBuf API is implemented by resetting the destination message and then calling `proto.Merge` on it. To ensure proper `Unmarshal` semantics, ensure you've called `proto.Reset` on your message before calling `UnmarshalVT`, or that your message has been newly allocated.
+
+    - Adding a `//protobuf-go-lite:arena` comment before a message also generates `func (p *YourProto) UnmarshalVTArena(data []byte) error`. It decodes the same message as `UnmarshalVT` with allocations that do not grow with its submessages: one copy of the input, which bytes fields share, one array of each message type it reaches, and one array of pointers per type that repeated fields hold. The whole tree stays alive while any part of it is referenced. Strings, maps, oneofs and packed fields decode as `UnmarshalVT` does. A receiver that is not empty, or input the arena does not accept, such as unknown fields, falls back to `UnmarshalVT`.
 
 - `unmarshal_unsafe` generates a `func (p *YourProto) UnmarshalVTUnsafe(data []byte)` that behaves like `UnmarshalVT`, except it unsafely casts slices of data to `bytes` and `string` fields instead of copying them to newly allocated arrays, so that it performs less allocations. **Data received from the wire has to be left untouched for the lifetime of the message.** Otherwise, the message's `bytes` and `string` fields can be corrupted.
 
