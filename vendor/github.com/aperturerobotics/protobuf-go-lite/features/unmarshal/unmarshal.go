@@ -3,6 +3,18 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+// Package unmarshal registers the "unmarshal" and "unmarshal_unsafe" generator
+// features. "unmarshal" emits UnmarshalVT, which copies strings and bytes out
+// of the input. "unmarshal_unsafe" emits UnmarshalVTUnsafe, whose strings and
+// bytes alias the input buffer, so the caller must not modify or reuse that
+// buffer while the message lives.
+//
+// A message whose leading comment holds the line "protobuf-go-lite:arena"
+// also gets UnmarshalVTArena. It counts the messages the input holds, copies
+// the input once, carves each message from one slab per type, and lets bytes
+// fields share that copy; input it cannot decode exactly as UnmarshalVT would
+// falls back to UnmarshalVT. The generator panics if such a message reaches a
+// group or a required field, which the arena decoder does not handle.
 package unmarshal
 
 import (
@@ -35,8 +47,8 @@ type unmarshal struct {
 	once   bool
 }
 
-var _ generator.FeatureGenerator = (*unmarshal)(nil)
-
+// GenerateFile writes the decoder of each message in file and reports whether
+// it wrote any.
 func (p *unmarshal) GenerateFile(file *protogen.File) bool {
 	for _, message := range file.Messages {
 		p.message(message)
@@ -302,27 +314,32 @@ func (p *unmarshal) noStarOrSliceType(field *protogen.Field) string {
 }
 
 func (p *unmarshal) mapMessageField(fieldname string, field *protogen.Field, postIndex string) {
+	// Resolve the map, key and value types.
 	goTyp, _ := p.FieldGoType(field)
 	goTypK, _ := p.FieldGoType(field.Message.Fields[0])
 	goTypV, _ := p.FieldGoType(field.Message.Fields[1])
 
+	// Create the map on its first entry.
 	p.P(`if m.`, fieldname, ` == nil {`)
 	p.P(`m.`, fieldname, ` = make(`, goTyp, `)`)
 	p.P(`}`)
 
+	// Read the entry's tags up to postIndex.
 	p.P("var mapkey ", goTypK)
 	p.P("var mapvalue ", goTypV)
 	p.P(`for iNdEx < `, postIndex, ` {`)
-
 	p.P(`entryPreIndex := iNdEx`)
 	p.P(`var wire uint64`)
 	p.decodeVarint("wire", "uint64")
 	p.P(`fieldNum := int32(wire >> 3)`)
 
+	// Decode the key and value.
 	p.P(`if fieldNum == 1 {`)
 	p.mapField("mapkey", field.Message.Fields[0])
 	p.P(`} else if fieldNum == 2 {`)
 	p.mapField("mapvalue", field.Message.Fields[1])
+
+	// Skip any other entry field within the entry.
 	p.P(`} else {`)
 	p.P(`iNdEx = entryPreIndex`)
 	if p.Config.HelperCodegen() {
@@ -349,11 +366,13 @@ func (p *unmarshal) mapMessageField(fieldname string, field *protogen.Field, pos
 }
 
 func (p *unmarshal) fieldItem(field *protogen.Field, fieldname string, message *protogen.Message) {
+	// Classify how the decoded value is stored.
 	repeated := field.Desc.Cardinality() == protoreflect.Repeated
 	typ := p.noStarOrSliceType(field)
 	oneof := field.Oneof != nil && !field.Oneof.Desc.IsSynthetic()
 	pointer := p.FieldSemantics(field).Pointer
 
+	// Decode one value of the field's kind and store it.
 	switch field.Desc.Kind() {
 	case protoreflect.DoubleKind:
 		p.P(`var v uint64`)
@@ -822,12 +841,14 @@ func (p *unmarshal) fieldItem(field *protogen.Field, fieldname string, message *
 }
 
 func (p *unmarshal) field(field *protogen.Field, message *protogen.Message, required protoreflect.FieldNumbers) {
+	// Name the struct field a oneof member is stored in.
 	fieldname := field.GoName
 	errFieldname := fieldname
 	if field.Oneof != nil && !field.Oneof.Desc.IsSynthetic() {
 		fieldname = field.Oneof.GoName
 	}
 
+	// Decode the field's case, accepting packed and unpacked scalar lists.
 	p.P(`case `, strconv.Itoa(int(field.Desc.Number())), `:`)
 	wireType := generator.ProtoWireType(field.Desc.Kind())
 	if field.Desc.IsList() && wireType != protowire.BytesType {
@@ -852,6 +873,7 @@ func (p *unmarshal) field(field *protogen.Field, message *protogen.Message, requ
 			p.P(`}`)
 		}
 
+		// Count the packed elements to size the list once.
 		p.P(`var elementCount int`)
 		switch field.Desc.Kind() {
 		case protoreflect.DoubleKind, protoreflect.Fixed64Kind, protoreflect.Sfixed64Kind:
@@ -866,7 +888,8 @@ func (p *unmarshal) field(field *protogen.Field, message *protogen.Message, requ
 			} else {
 				p.P(`elementCount = packedLen/`, 4)
 			}
-		case protoreflect.Int64Kind, protoreflect.Uint64Kind, protoreflect.Int32Kind, protoreflect.Uint32Kind, protoreflect.EnumKind, protoreflect.Sint32Kind, protoreflect.Sint64Kind:
+		case protoreflect.Int64Kind, protoreflect.Uint64Kind, protoreflect.Int32Kind, protoreflect.Uint32Kind,
+			protoreflect.EnumKind, protoreflect.Sint32Kind, protoreflect.Sint64Kind:
 			if p.Config.HelperCodegen() {
 				p.P(`elementCount = `, p.Helper("PackedVarintElementCount"), `(dAtA[iNdEx:postIndex])`)
 			} else {
@@ -886,12 +909,11 @@ func (p *unmarshal) field(field *protogen.Field, message *protogen.Message, requ
 			}
 		}
 
-		p.P(`if elementCount != 0 && len(m.`, fieldname, `) == 0 {`)
-
+		// Allocate the list, then decode the packed elements into it.
 		fieldtyp, _ := p.FieldGoType(field)
+		p.P(`if elementCount != 0 && len(m.`, fieldname, `) == 0 {`)
 		p.P(`m.`, fieldname, ` = make(`, fieldtyp, `, 0, elementCount)`)
 		p.P(`}`)
-
 		p.P(`for iNdEx < postIndex {`)
 		p.fieldItem(field, fieldname, message)
 		p.P(`}`)
@@ -905,6 +927,7 @@ func (p *unmarshal) field(field *protogen.Field, message *protogen.Message, requ
 		p.fieldItem(field, fieldname, message)
 	}
 
+	// Mark a required field as seen.
 	if field.Desc.Cardinality() == protoreflect.Required {
 		var fieldBit int
 		for fieldBit = 0; fieldBit < required.Len(); fieldBit++ {
@@ -920,18 +943,18 @@ func (p *unmarshal) field(field *protogen.Field, message *protogen.Message, requ
 }
 
 func (p *unmarshal) message(message *protogen.Message) {
+	// Generate nested messages first; map entries decode inline.
 	for _, nested := range message.Messages {
 		p.message(nested)
 	}
-
 	if message.Desc.IsMapEntry() {
 		return
 	}
 
+	// Open the method and its state.
 	p.once = true
 	ccTypeName := message.GoIdent.GoName
 	required := message.Desc.RequiredNumbers()
-
 	p.P(`func (m *`, ccTypeName, `) `, p.methodUnmarshal(), `(dAtA []byte) error {`)
 	if required.Len() > 0 {
 		p.P(`var hasFields [`, strconv.Itoa(1+(required.Len()-1)/64), `]uint64`)
@@ -939,40 +962,55 @@ func (p *unmarshal) message(message *protogen.Message) {
 	p.P(`l := len(dAtA)`)
 	p.P(`iNdEx := 0`)
 	p.P(`var err error`)
+
+	// Read each tag.
 	p.P(`for iNdEx < l {`)
 	p.P(`preIndex := iNdEx`)
 	p.P(`var wire uint64`)
 	p.decodeVarint("wire", "uint64")
 	p.P(`fieldNum := int32(wire >> 3)`)
 	p.P(`wireType := int(wire & 0x7)`)
+
+	// Reject an end group or a field number below one.
 	p.P(`if wireType == `, strconv.Itoa(int(protowire.EndGroupType)), ` {`)
 	p.P(`return `, fmtPackage.Ident("Errorf"), `("proto: `, message.GoIdent.GoName, `: wiretype end group for non-group")`)
 	p.P(`}`)
 	p.P(`if fieldNum <= 0 {`)
 	p.P(`return `, fmtPackage.Ident("Errorf"), `("proto: `, message.GoIdent.GoName, `: illegal tag %d (wire type %d)", fieldNum, wire)`)
 	p.P(`}`)
+
+	// Decode each known field.
 	p.P(`switch fieldNum {`)
 	for _, field := range message.Fields {
 		p.field(field, message, required)
 	}
+
+	// Measure an unknown field from its tag. Extensions are not supported
+	// and decode as unknown fields.
 	p.P(`default:`)
 	p.P(`iNdEx=preIndex`)
 	p.P(`skippy, err := `, p.Helper("Skip"), `(dAtA[iNdEx:])`)
 	p.P(`if err != nil {`)
 	p.P(`return err`)
 	p.P(`}`)
+
+	// Reject an unknown field that overruns the input.
 	p.P(`if (skippy < 0) || (iNdEx + skippy) < 0 {`)
 	p.P(`return `, p.Helper("ErrInvalidLength"))
 	p.P(`}`)
 	p.P(`if (iNdEx + skippy) > l {`)
 	p.P(`return `, p.Ident("io", `ErrUnexpectedEOF`))
 	p.P(`}`)
-	// NOTE: extensions are not supported.
-	p.P(`m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)`)
+
+	// Keep the field's bytes unless DiscardUnknown is set, then step past it.
+	if !p.Config.DiscardUnknown {
+		p.P(`m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)`)
+	}
 	p.P(`iNdEx += skippy`)
 	p.P(`}`)
 	p.P(`}`)
 
+	// Fail when a required field was not seen.
 	for _, field := range message.Fields {
 		if field.Desc.Cardinality() != protoreflect.Required {
 			continue
@@ -991,9 +1029,19 @@ func (p *unmarshal) message(message *protogen.Message) {
 		p.P(`}`)
 	}
 	p.P()
+
+	// Close the method, failing when the last field overran the input.
 	p.P(`if iNdEx > l {`)
 	p.P(`return `, p.Ident("io", `ErrUnexpectedEOF`))
 	p.P(`}`)
 	p.P(`return nil`)
 	p.P(`}`)
+
+	// Add the arena decoder to a marked message.
+	if !p.unsafe && hasArenaComment(message.Comments.Leading) {
+		p.P()
+		p.arenaMessage(message)
+	}
 }
+
+var _ generator.FeatureGenerator = (*unmarshal)(nil)
