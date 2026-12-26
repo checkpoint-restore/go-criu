@@ -367,6 +367,34 @@ func TestCriuEntryMarshalJSONHumanizeFileEntry(t *testing.T) {
 	}
 }
 
+func TestInetSkHumanizePreservesUid(t *testing.T) {
+	entry := &CriuEntry{
+		Humanize: true,
+		Message: &fdinfo.FileEntry{
+			Id:   proto.Uint32(1),
+			Type: fdinfo.FdTypes_INETSK.Enum(),
+			Isk: &sk_inet.InetSkEntry{
+				Uid: proto.Uint32(1000),
+			},
+		},
+	}
+
+	data, err := entry.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+
+	isk := got["isk"].(map[string]any)
+	if isk["uid"] != float64(1000) {
+		t.Errorf("isk.uid: want 1000, got %#v", isk["uid"])
+	}
+}
+
 func TestCriuImageUnmarshalHumanizedFilesEntry(t *testing.T) {
 	entries := []*fdinfo.FileEntry{
 		{
