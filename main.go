@@ -169,6 +169,15 @@ func (c *Criu) doSwrk(reqType rpc.CriuReqType, opts *rpc.CriuOpts, nfy Notify) e
 }
 
 func (c *Criu) doSwrkWithResp(reqType rpc.CriuReqType, opts *rpc.CriuOpts, nfy Notify, features *rpc.CriuFeatures) (resp *rpc.CriuResp, retErr error) {
+	if opts != nil {
+		// Both fields may be filled in below. Put the caller's values
+		// back so that the same opts can be used for another request.
+		notifyScripts, inheritFd := opts.NotifyScripts, opts.InheritFd
+		defer func() {
+			opts.NotifyScripts, opts.InheritFd = notifyScripts, inheritFd
+		}()
+	}
+
 	c.ensureInheritFd(opts)
 
 	req := rpc.CriuReq{
