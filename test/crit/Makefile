@@ -15,7 +15,7 @@ e2e-test: ../../crit/bin/crit test-imgs crit-test.sh bats-test
 
 bats-test: ../../crit/bin/crit test-imgs
 	@echo "Running bats tests"
-	@$(BATS) humanize.bats sockets.bats
+	@$(BATS) humanize.bats sockets.bats rss.bats
 
 CRIU_TREE ?= ../../criu
 CRIU_BIN ?= $(CRIU_TREE)/criu/criu

@@ -418,7 +418,9 @@ func (c *crit) ExploreRss() ([]*RssMap, error) {
 				vmaIndex++
 			}
 
-			vmaIndex--
+			if vmaIndex > 0 {
+				vmaIndex--
+			}
 			rssMap.Rsses = append(rssMap.Rsses, &rss)
 		}
 
