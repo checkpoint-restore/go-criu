@@ -383,14 +383,14 @@ func (c *crit) ExploreRss() ([]*RssMap, error) {
 			pagemapData := pagemapEntry.Message.(*pagemap.PagemapEntry)
 			rss := Rss{
 				PhyAddr:  strconv.FormatUint(pagemapData.GetVaddr(), 16),
-				PhyPages: int64(pagemapData.GetNrPages()),
+				PhyPages: int64(pagemapPageCount(pagemapData)),
 			}
 
 			for vmas[vmaIndex].GetEnd() <= pagemapData.GetVaddr() {
 				vmaIndex++
 			}
 			// Compute last virtual address
-			pagemapEnd := pagemapData.GetVaddr() + (pagemapData.GetNrPages() << 12)
+			pagemapEnd := pagemapData.GetVaddr() + (pagemapPageCount(pagemapData) << 12)
 
 			for vmas[vmaIndex].GetStart() < pagemapEnd {
 				if vmaIndex == vmaIndexPrev {
