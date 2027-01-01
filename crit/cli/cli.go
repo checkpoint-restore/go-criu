@@ -107,53 +107,62 @@ var encodeCmd = &cobra.Command{
 	Short: "Convert JSON to binary image file",
 	Long:  "Convert the input JSON to a CRIU image file.",
 	Run: func(cmd *cobra.Command, args []string) {
-		var (
-			inputFile, outputFile *os.File
-			err                   error
-		)
-		if inputFilePath == "" {
-			inputFile = os.Stdin
-		} else {
-			inputFile, err = os.Open(inputFilePath)
-			if err != nil {
-				log.Fatal(fmt.Errorf("error opening input file: %w", err))
-			}
-			defer func() {
-				if err := inputFile.Close(); err != nil {
-					log.Fatal(fmt.Errorf("error closing input file: %w", err))
-				}
-			}()
-		}
-		if outputFilePath == "" {
-			outputFile = os.Stdout
-		} else {
-			outputFile, err = os.Create(outputFilePath)
-			if err != nil {
-				log.Fatal(fmt.Errorf("error opening output file: %w", err))
-			}
-			defer func() {
-				if err := outputFile.Close(); err != nil {
-					log.Fatal(fmt.Errorf("error closing output file: %w", err))
-				}
-			}()
-		}
-
-		c = crit.New(inputFile, outputFile,
-			inputDirPath, pretty, noPayload)
-		entryType, err := GetEntryTypeFromJSON(inputFile)
-		if err != nil {
-			log.Fatal(fmt.Errorf("error getting protobuf binding: %w", err))
-		}
-		// Convert JSON to Go struct
-		img, err := c.Parse(entryType)
-		if err != nil {
-			log.Fatal(fmt.Errorf("error parsing JSON: %w", err))
-		}
-		// Write Go struct to binary image file
-		if err := c.Encode(img); err != nil {
-			log.Fatal(fmt.Errorf("error writing to file: %w", err))
+		if err := encodeImage(inputFilePath, outputFilePath); err != nil {
+			log.Fatal(err)
 		}
 	},
+}
+
+func encodeImage(inputPath, outputPath string) (retErr error) {
+	var (
+		inputFile, outputFile *os.File
+		err                   error
+	)
+	if inputPath == "" {
+		inputFile = os.Stdin
+	} else {
+		inputFile, err = os.Open(inputPath)
+		if err != nil {
+			return fmt.Errorf("error opening input file: %w", err)
+		}
+		defer func() {
+			if closeErr := inputFile.Close(); closeErr != nil && retErr == nil {
+				retErr = fmt.Errorf("error closing input file: %w", closeErr)
+			}
+		}()
+	}
+	critter := crit.New(inputFile, nil, "", false, false)
+	entryType, err := GetEntryTypeFromJSON(inputFile)
+	if err != nil {
+		return fmt.Errorf("error getting protobuf binding: %w", err)
+	}
+	// Convert JSON to Go struct
+	img, err := critter.Parse(entryType)
+	if err != nil {
+		return fmt.Errorf("error parsing JSON: %w", err)
+	}
+
+	if outputPath == "" {
+		outputFile = os.Stdout
+	} else {
+		outputFile, err = os.Create(outputPath)
+		if err != nil {
+			return fmt.Errorf("error opening output file: %w", err)
+		}
+		defer func() {
+			if closeErr := outputFile.Close(); closeErr != nil && retErr == nil {
+				retErr = fmt.Errorf("error closing output file: %w", closeErr)
+			}
+		}()
+	}
+
+	critter = crit.New(nil, outputFile, "", false, false)
+	// Write Go struct to binary image file
+	if err := critter.Encode(img); err != nil {
+		return fmt.Errorf("error writing to file: %w", err)
+	}
+
+	return nil
 }
 
 // The `crit show` command
