@@ -20,13 +20,29 @@ func (p *GeneratedFile) Ident(path, ident string) string {
 	return p.QualifiedGoIdent(protogen.GoImportPath(path).Ident(ident))
 }
 
-func (b *GeneratedFile) Alloc(vname string, message *protogen.Message, isQualifiedIdent bool) {
+func (p *GeneratedFile) Alloc(vname string, message *protogen.Message, isQualifiedIdent bool) {
 	ident := message.GoIdent.GoName
 	if isQualifiedIdent {
-		ident = b.QualifiedGoIdent(message.GoIdent)
+		ident = p.QualifiedGoIdent(message.GoIdent)
 	}
 
-	b.P(vname, " := new(", ident, `)`)
+	p.P(vname, " := new(", ident, `)`)
+}
+
+// SortedMapRange opens a loop over the map at accessor in key order, binding
+// k and v. The caller writes the body and the closing brace. Bool keys are not
+// ordered in Go, so the loop lists false and true and skips absent keys.
+func (p *GeneratedFile) SortedMapRange(key *protogen.Field, accessor string) {
+	if key.Desc.Kind() == protoreflect.BoolKind {
+		p.P("for _, k := range []bool{false, true} {")
+		p.P("v, ok := ", accessor, "[k]")
+		p.P("if !ok {")
+		p.P("continue")
+		p.P("}")
+		return
+	}
+	p.P("for _, k := range ", p.Ident("slices", "Sorted"), "(", p.Ident("maps", "Keys"), "(", accessor, ")) {")
+	p.P("v := ", accessor, "[k]")
 }
 
 func (p *GeneratedFile) FieldGoType(field *protogen.Field) (goType string, pointer bool) {
@@ -91,6 +107,8 @@ var helpers = map[string]protogen.GoIdent{
 	"DecodeFloat64":                 {GoName: "DecodeFloat64", GoImportPath: vtHelpersPackage},
 	"DecodeBytes":                   {GoName: "DecodeBytes", GoImportPath: vtHelpersPackage},
 	"DecodeBytesAppend":             {GoName: "DecodeBytesAppend", GoImportPath: vtHelpersPackage},
+	"DecodeBytesCapped":             {GoName: "DecodeBytesCapped", GoImportPath: vtHelpersPackage},
+	"CountTag":                      {GoName: "CountTag", GoImportPath: vtHelpersPackage},
 	"DecodeLengthDelimited":         {GoName: "DecodeLengthDelimited", GoImportPath: vtHelpersPackage},
 	"DecodeString":                  {GoName: "DecodeString", GoImportPath: vtHelpersPackage},
 	"DecodeStringUnsafe":            {GoName: "DecodeStringUnsafe", GoImportPath: vtHelpersPackage},
@@ -151,7 +169,6 @@ var helpers = map[string]protogen.GoIdent{
 	"SizeZigzagValue":               {GoName: "SizeZigzagValue", GoImportPath: vtHelpersPackage},
 	"TextBuilder":                   {GoName: "TextBuilder", GoImportPath: vtHelpersPackage},
 	"TextFinishMessage":             {GoName: "TextFinishMessage", GoImportPath: vtHelpersPackage},
-	"TextSortedMapKeys":             {GoName: "TextSortedMapKeys", GoImportPath: vtHelpersPackage},
 	"TextStartMessage":              {GoName: "TextStartMessage", GoImportPath: vtHelpersPackage},
 	"TextWriteBool":                 {GoName: "TextWriteBool", GoImportPath: vtHelpersPackage},
 	"TextWriteBytes":                {GoName: "TextWriteBytes", GoImportPath: vtHelpersPackage},
