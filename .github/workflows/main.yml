@@ -1,6 +1,9 @@
 name: ci
-
-on: [push, pull_request]
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+    branches: ["master"]
 
 # Cancel any preceding run on the pull request.
 concurrency:
