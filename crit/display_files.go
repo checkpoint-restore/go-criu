@@ -197,6 +197,7 @@ type inetSkJSON struct {
 	NsId     json.RawMessage `json:"ns_id,omitempty"`
 	Shutdown json.RawMessage `json:"shutdown,omitempty"`
 	TcpOpts  json.RawMessage `json:"tcp_opts,omitempty"`
+	Uid      json.RawMessage `json:"uid,omitempty"`
 }
 
 // skOptsJSON mirrors sk_opts_entry field order from sk-opts.proto.
