@@ -94,13 +94,9 @@ func (c *Criu) doPrepare(opts *rpc.CriuOpts) error {
 	srv := os.NewFile(uintptr(fds[1]), "criu-xprt-srv")
 	defer func() { _ = srv.Close() }()
 
-	args := []string{"swrk", strconv.Itoa(fds[1])}
-	// #nosec G204
-	cmd := exec.Command(c.swrkPath, args...)
-
 	// Collect file descriptors to pass to child
 	inheritKeys := c.inheritFdKeys()
-	extraFiles := make([]*os.File, 0, len(inheritKeys))
+	extraFiles := make([]*os.File, 0, len(inheritKeys)+1)
 
 	// Add fds from AddInheritFd (sorted for stable ordering)
 	for _, k := range inheritKeys {
@@ -109,6 +105,18 @@ func (c *Criu) doPrepare(opts *rpc.CriuOpts) error {
 
 	c.ensureInheritFd(opts)
 
+	// CRIU inherits the socket under the number it has here. The child also
+	// gets extraFiles, numbered from extraFilesStartFd. If the socket is in
+	// that range, one of them would replace it, so pass it as the last one.
+	swrkFd := fds[1]
+	if next := extraFilesStartFd + len(extraFiles); swrkFd < next {
+		extraFiles = append(extraFiles, srv)
+		swrkFd = next
+	}
+
+	args := []string{"swrk", strconv.Itoa(swrkFd)}
+	// #nosec G204
+	cmd := exec.Command(c.swrkPath, args...)
 	cmd.ExtraFiles = extraFiles
 
 	err = cmd.Start()
